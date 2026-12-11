@@ -1,0 +1,32 @@
+@model List<Document>
+@{ ViewData["Title"] = "Dashboard"; long used = ViewBag.Used, quota = ViewBag.Quota; var pct = quota == 0 ? 0 : Math.Min(100, used * 100 / quota); }
+<h2 class="mb-3">Student dashboard</h2>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Documents</div><div class="fs-3">@ViewBag.Total</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Shared with me</div><div class="fs-3">@ViewBag.Shared</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Pending reviews</div><div class="fs-3">@ViewBag.Pending</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Storage</div><div class="fs-6">@Fmt.Size(used) of @Fmt.Size(quota)</div>
+    <div class="progress mt-2"><div class="progress-bar" style="width:@pct%"></div></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-12"><div class="card"><div class="card-header d-flex justify-content-between"><span>Upcoming deadlines (next 7 days, not yet submitted)</span><a asp-controller="Assignments" asp-action="Index">All assignments</a></div>
+    <ul class="list-group list-group-flush">
+      @foreach (Assignment a in ViewBag.Upcoming) { <li class="list-group-item d-flex justify-content-between"><span><strong>@a.Title</strong> <span class="text-muted small">@a.Faculty?.FullName</span></span><span class="badge @(a.Deadline - DateTime.UtcNow <= TimeSpan.FromHours(48) ? "bg-warning text-dark" : "bg-secondary")">@a.Deadline.ToLocalTime().ToString("dd MMM HH:mm") &middot; in @AssignmentRules.Span(a.Deadline - DateTime.UtcNow)</span></li> }
+      @if (((IEnumerable<Assignment>)ViewBag.Upcoming).Count() == 0) { <li class="list-group-item text-muted">Nothing due soon.</li> }
+    </ul></div></div>
+  <div class="col-md-7"><div class="card"><div class="card-header">Recent uploads</div>
+    <ul class="list-group list-group-flush">
+      @foreach (var d in Model) { <li class="list-group-item d-flex justify-content-between"><span>@d.FileName <span class="badge bg-secondary">@d.Category</span></span><small class="text-muted">@d.UploadDate.ToString("dd MMM yyyy")</small></li> }
+      @if (!Model.Any()) { <li class="list-group-item text-muted">No uploads yet.</li> }
+    </ul></div></div>
+  <div class="col-12"><div class="card"><div class="card-header">Recently viewed</div>
+    <ul class="list-group list-group-flush">
+      @foreach (Document v in ViewBag.Viewed) { <li class="list-group-item d-flex justify-content-between"><a asp-controller="Documents" asp-action="Preview" asp-route-id="@v.DocumentId">@v.FileName</a><small class="text-muted">@v.LastViewedAt?.ToLocalTime().ToString("dd MMM HH:mm")</small></li> }
+      @if (((IEnumerable<Document>)ViewBag.Viewed).Count() == 0) { <li class="list-group-item text-muted">Nothing viewed yet.</li> }
+    </ul></div></div>
+  <div class="col-md-5"><div class="card"><div class="card-header">Faculty feedback</div>
+    <ul class="list-group list-group-flush">
+      @foreach (Submission s in ViewBag.Feedback) { <li class="list-group-item"><strong>@s.Title</strong> <span class="badge bg-info">@s.Status</span><div class="small">@s.Feedback</div><div class="small text-muted">@s.Faculty?.FullName</div></li> }
+      @if (((IEnumerable<Submission>)ViewBag.Feedback).Count() == 0) { <li class="list-group-item text-muted">No feedback yet.</li> }
+    </ul></div></div>
+</div>

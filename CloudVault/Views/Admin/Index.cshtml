@@ -1,0 +1,60 @@
+@model List<ActivityLog>
+@{ ViewData["Title"] = "Admin"; var roleMap = (Dictionary<string, string>)ViewBag.RoleMap; }
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h2 class="mb-0">Admin dashboard</h2>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm btn-outline-primary" asp-controller="Users" asp-action="Index">Manage users</a>
+    <a class="btn btn-sm btn-outline-primary" asp-controller="Storage" asp-action="Index">Storage statistics</a>
+    <a class="btn btn-sm btn-outline-primary" asp-controller="Backup" asp-action="Index">Backup and restore</a>
+  </div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Students</div><div class="fs-3">@ViewBag.Students</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Faculty</div><div class="fs-3">@ViewBag.Faculty</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Documents</div><div class="fs-3">@ViewBag.Docs</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Storage used</div><div class="fs-3">@Fmt.Size((long)ViewBag.Bytes)</div></div></div>
+</div>
+<div class="card p-3 mb-4 d-flex flex-row justify-content-between align-items-center">
+  <span><strong>Job queue:</strong> @ViewBag.JobsQueued waiting, @ViewBag.JobsRunning running, @ViewBag.JobsFailed failed</span>
+  <a class="btn btn-sm btn-outline-primary" asp-controller="Jobs" asp-action="Index">Open job monitor</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><div class="card p-3"><div class="mb-2 text-muted">Uploads, last 7 days</div><canvas id="uploadsChart" height="140"></canvas></div></div>
+  <div class="col-md-6"><div class="card p-3"><div class="mb-2 text-muted">Storage by user (MB, top 5)</div><canvas id="storageChart" height="140"></canvas></div></div>
+</div>
+<div class="card mb-4"><div class="card-header d-flex justify-content-between"><span>Users</span><a asp-controller="Users" asp-action="Index">Search, filter and open a user</a></div><table class="table align-middle mb-0">
+<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th class="text-end">Actions</th></tr></thead><tbody>
+@foreach (ApplicationUser u in ViewBag.Users)
+{
+  var locked = u.LockoutEnd.HasValue && u.LockoutEnd > DateTimeOffset.UtcNow;
+  var role = roleMap[u.Id];
+  <tr><td>@u.FullName</td><td>@u.Email</td><td>@role</td><td>@if (!u.IsActive) { <span class="badge bg-secondary">Deactivated</span> } else if (locked) { <span class="badge bg-warning text-dark">Locked</span> } else { <span class="badge bg-success">Active</span> }</td>
+  <td class="text-end">
+    @if (role != "Admin")
+    {
+      <form asp-action="SetRole" method="post" class="d-inline"><input type="hidden" name="id" value="@u.Id" />
+        <input type="hidden" name="role" value="@(role == "Faculty" ? "Student" : "Faculty")" />
+        <button class="btn btn-sm btn-outline-primary">Make @(role == "Faculty" ? "Student" : "Faculty")</button></form>
+      <form asp-action="ToggleLock" method="post" class="d-inline"><input type="hidden" name="id" value="@u.Id" />
+        <button class="btn btn-sm btn-outline-danger">@(locked ? "Unlock" : "Lock")</button></form>
+      <form asp-action="ToggleActive" method="post" class="d-inline" onsubmit="return confirm('@(u.IsActive ? "Deactivate" : "Activate") this account?')"><input type="hidden" name="id" value="@u.Id" />
+        <button class="btn btn-sm @(u.IsActive ? "btn-outline-secondary" : "btn-success")">@(u.IsActive ? "Deactivate" : "Activate")</button></form>
+    }
+  </td></tr>
+}
+</tbody></table></div>
+<div class="card"><div class="card-header">Recent activity</div><ul class="list-group list-group-flush">
+@foreach (var l in Model) { <li class="list-group-item d-flex justify-content-between"><span>@(l.User?.Email ?? "system"): @l.Action</span><small class="text-muted">@l.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</small></li> }
+</ul></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  new Chart(document.getElementById("uploadsChart"), { type: "bar",
+    data: { labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize((List<string>)ViewBag.DayLabels)),
+            datasets: [{ label: "Uploads", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize((List<int>)ViewBag.DayCounts)) }] },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  new Chart(document.getElementById("storageChart"), { type: "bar",
+    data: { labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize((List<string>)ViewBag.UserLabels)),
+            datasets: [{ label: "MB", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize((List<double>)ViewBag.UserMb)) }] },
+    options: { indexAxis: "y", scales: { x: { beginAtZero: true } } } });
+</script>

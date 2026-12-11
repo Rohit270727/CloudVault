@@ -1,0 +1,13 @@
+@model AssignmentVm
+@{ var editing = Model.AssignmentId != 0; ViewData["Title"] = editing ? "Edit assignment" : "New assignment"; }
+<div class="row justify-content-center"><div class="col-md-6"><div class="card p-4">
+<h3>@(editing ? "Edit assignment" : "New assignment")</h3>
+<form method="post">
+  <div asp-validation-summary="All" class="text-danger"></div>
+  <div class="mb-3"><label class="form-label">Title</label><input asp-for="Title" class="form-control" maxlength="150" /></div>
+  <div class="mb-3"><label class="form-label">Description <span class="text-muted">(optional)</span></label><textarea asp-for="Description" class="form-control" rows="3" maxlength="1000"></textarea></div>
+  <div class="mb-3"><label class="form-label">Deadline</label>
+    <input name="Deadline" type="datetime-local" class="form-control" value="@Model.Deadline?.ToString("yyyy-MM-ddTHH:mm")" required />
+    @if (editing) { <div class="form-text">Changing the deadline sends reminders again and re-checks which submissions count as late.</div> }</div>
+  <div class="d-flex justify-content-between"><button class="btn btn-primary">@(editing ? "Save changes" : "Create and notify students")</button><a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
+</form></div></div></div>

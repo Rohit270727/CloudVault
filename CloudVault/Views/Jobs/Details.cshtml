@@ -1,0 +1,45 @@
+@using CloudVault.Services
+@model ProcessingJob
+@{ ViewData["Title"] = "Job " + Model.Id; }
+<a asp-action="Index" class="small">&larr; Job monitor</a>
+<h2 class="mb-3 mt-1">Job #@Model.Id <small class="text-muted">@Model.Type</small></h2>
+@if (TempData["Msg"] is string m) { <div class="alert alert-info">@m</div> }
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><div class="card p-3">
+    <dl class="row mb-0">
+      <dt class="col-4">File</dt><dd class="col-8">@(Model.Label ?? "(removed)")</dd>
+      <dt class="col-4">Status</dt><dd class="col-8">@Model.Status</dd>
+      <dt class="col-4">Priority</dt><dd class="col-8">@JobRules.PriorityLabel(Model.Priority) (@Model.Priority)</dd>
+      <dt class="col-4">Attempts</dt><dd class="col-8">@Model.Attempts of @Model.MaxAttempts</dd>
+      <dt class="col-4">Worker</dt><dd class="col-8">@(Model.LockedBy ?? "-")</dd>
+      <dt class="col-4">Idempotency key</dt><dd class="col-8"><code class="small">@Model.IdempotencyKey</code></dd>
+      <dt class="col-4">Created</dt><dd class="col-8">@Model.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm:ss")</dd>
+      <dt class="col-4">Finished</dt><dd class="col-8">@(Model.FinishedAt?.ToLocalTime().ToString("dd MMM HH:mm:ss") ?? "-")</dd>
+      @if (!string.IsNullOrEmpty(Model.LastError)) { <dt class="col-4">Last error</dt><dd class="col-8 text-danger">@Model.LastError</dd> }
+    </dl></div></div>
+  <div class="col-md-6"><div class="card p-3 d-flex flex-column gap-2">
+    <div class="text-muted">Actions</div>
+    @if (JobRules.CanManualRetry(Model.Status))
+    { <form asp-action="Retry" method="post"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-primary btn-sm">Retry now</button></form> }
+    @if (JobRules.CanCancel(Model.Status))
+    { <form asp-action="Cancel" method="post" onsubmit="return confirm('Cancel this job? The upload will be marked failed.')"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-danger btn-sm">Cancel job</button></form> }
+    @if (JobRules.CanReprioritise(Model.Status))
+    {
+      <form asp-action="Prioritise" method="post" class="d-flex gap-2"><input type="hidden" name="id" value="@Model.Id" />
+        <select name="priority" class="form-select form-select-sm"><option value="10">High</option><option value="5">Normal</option><option value="1">Low</option></select>
+        <button class="btn btn-outline-secondary btn-sm">Set priority</button></form>
+    }
+    @if (!JobRules.CanManualRetry(Model.Status) && !JobRules.CanCancel(Model.Status)) { <span class="text-muted small">No actions for a @Model.Status job.</span> }
+  </div></div>
+</div>
+
+<div class="card"><div class="card-header">History</div>
+<table class="table mb-0 align-middle">
+  <thead><tr><th>Time</th><th>Event</th><th>Attempt</th><th>Worker</th><th>Details</th></tr></thead>
+  <tbody>
+  @foreach (var h in Model.History)
+  {
+    <tr><td><small>@h.At.ToLocalTime().ToString("dd MMM HH:mm:ss")</small></td><td>@h.Event</td><td>@h.Attempt</td><td><small>@(h.WorkerId ?? "-")</small></td><td>@h.Message</td></tr>
+  }
+  </tbody></table></div>

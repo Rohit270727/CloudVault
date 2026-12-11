@@ -1,0 +1,16 @@
+@model List<SharedDocument>
+@{ ViewData["Title"] = "Shared with me"; }
+<h2>Shared with me</h2>
+<div class="card"><table class="table align-middle mb-0"><thead><tr><th>Name</th><th>Owner</th><th>Permission</th><th>Expires</th><th></th></tr></thead><tbody>
+@foreach (var s in Model)
+{
+  <tr><td>@s.Document!.FileName</td><td>@s.Document.Owner?.FullName</td><td>@s.Permission</td><td>@(s.ExpiresAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "Never")</td>
+  <td class="text-end">
+    @if (s.Document.ContentType == "application/pdf" || s.Document.ContentType.StartsWith("image/"))
+    { <button type="button" class="btn btn-sm btn-outline-secondary" data-preview="@Url.Action("Preview", new { id = s.DocumentId })" data-title="@s.Document.FileName" data-image="@(s.Document.ContentType.StartsWith("image/").ToString().ToLower())">Preview</button> }
+    @if (s.Permission == SharePermission.Download) { <a class="btn btn-sm btn-outline-primary" asp-action="Download" asp-route-id="@s.DocumentId">Download</a> }
+  </td></tr>
+}
+@if (!Model.Any()) { <tr><td colspan="5" class="text-muted">Nothing has been shared with you.</td></tr> }
+</tbody></table></div>
+<partial name="_PreviewModal" />

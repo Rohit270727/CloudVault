@@ -1,0 +1,12 @@
+@model CloudVault.Controllers.RegisterVm
+@{ ViewData["Title"] = "Register"; }
+<div class="row justify-content-center"><div class="col-md-5"><div class="card p-4">
+<h3>Create student account</h3>
+<form method="post">
+  <div asp-validation-summary="All" class="text-danger"></div>
+  <div class="mb-3"><label class="form-label">Full name</label><input asp-for="FullName" class="form-control" /></div>
+  <div class="mb-3"><label class="form-label">Email</label><input asp-for="Email" class="form-control" /></div>
+  <div class="mb-3"><label class="form-label">Password (8+ chars, 1 digit, 1 uppercase)</label><input asp-for="Password" class="form-control" /></div>
+  <div class="mb-3"><label class="form-label">Confirm password</label><input asp-for="ConfirmPassword" class="form-control" /></div>
+  <button class="btn btn-primary w-100">Register</button>
+</form></div></div></div>

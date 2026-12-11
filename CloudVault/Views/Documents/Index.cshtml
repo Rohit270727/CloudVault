@@ -1,0 +1,126 @@
+@model List<Document>
+@{
+  ViewData["Title"] = "My Documents";
+  var f = (DocumentFilter)ViewBag.F; bool bin = f.Bin;
+  var allTags = (List<string>)ViewBag.AllTags;
+  bool anyProcessing = Model.Any(x => x.Status == DocumentStatus.Processing);
+  bool filtered = !string.IsNullOrWhiteSpace(f.Q) || !string.IsNullOrWhiteSpace(f.Category) || f.Favorites || f.HasAdvanced;
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>@(bin ? "Recycle bin" : "My documents") <small class="text-muted fs-6">@Model.Count item(s)</small></h2>
+  <div>
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index">All</a>
+    <a class="btn btn-sm btn-outline-warning" asp-action="Index" asp-route-favorites="true">&#9733; Favourites</a>
+    <a class="btn btn-sm btn-outline-danger" asp-action="Index" asp-route-bin="true">Recycle bin</a>
+    <a class="btn btn-sm btn-outline-info" asp-action="Integrity">Integrity &amp; duplicates</a>
+    <a class="btn btn-sm btn-primary" asp-action="Upload">Upload</a>
+  </div>
+</div>
+<form method="get" class="card card-body mb-3">
+  <input type="hidden" name="bin" value="@bin.ToString().ToLower()" />
+  <input type="hidden" name="favorites" value="@f.Favorites.ToString().ToLower()" />
+  <div class="row g-2">
+    <div class="col-md-4"><input name="q" value="@f.Q" class="form-control" placeholder="Search file name or tag" /></div>
+    <div class="col-md-3"><select name="category" class="form-select">
+      <option value="">All categories</option>
+      @foreach (var c in FileRules.Categories) { <option value="@c" selected="@(c == f.Category)">@c</option> }
+    </select></div>
+    <div class="col-md-3"><select name="sort" class="form-select">
+      <option value="newest" selected="@(f.Sort is null or "newest")">Newest first</option>
+      <option value="oldest" selected="@(f.Sort == "oldest")">Oldest first</option>
+      <option value="name" selected="@(f.Sort == "name")">Name A-Z</option>
+      <option value="size" selected="@(f.Sort == "size")">Largest first</option>
+    </select></div>
+    <div class="col-md-2 d-flex gap-1">
+      <button class="btn btn-secondary flex-fill">Search</button>
+      <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#adv" title="More filters">&#9776;</button>
+    </div>
+  </div>
+  <div class="collapse @(f.HasAdvanced ? "show" : "")" id="adv"><div class="row g-2 mt-1">
+    <div class="col-md-3"><input name="tag" value="@f.Tag" list="tagList" class="form-control" placeholder="Tag" />
+      <datalist id="tagList">@foreach (var t in allTags) { <option value="@t"></option> }</datalist></div>
+    <div class="col-md-3"><select name="type" class="form-select">
+      <option value="">Any type</option>
+      <option value="pdf" selected="@(f.Type == "pdf")">PDF</option>
+      <option value="docx" selected="@(f.Type == "docx")">Word (DOCX)</option>
+      <option value="image" selected="@(f.Type == "image")">Image</option>
+    </select></div>
+    <div class="col-md-3"><div class="input-group"><span class="input-group-text">From</span><input type="date" name="from" value="@f.From?.ToString("yyyy-MM-dd")" class="form-control" /></div></div>
+    <div class="col-md-3"><div class="input-group"><span class="input-group-text">To</span><input type="date" name="to" value="@f.To?.ToString("yyyy-MM-dd")" class="form-control" /></div></div>
+    <div class="col-md-3"><div class="input-group"><span class="input-group-text">Min KB</span><input type="number" min="0" name="minKb" value="@f.MinKb" class="form-control" /></div></div>
+    <div class="col-md-3"><div class="input-group"><span class="input-group-text">Max KB</span><input type="number" min="0" name="maxKb" value="@f.MaxKb" class="form-control" /></div></div>
+  </div></div>
+  @if (filtered) { <div class="mt-2"><a class="small" asp-action="Index" asp-route-bin="@bin">Clear all filters</a></div> }
+</form>
+<div class="card"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th></th><th>Name</th><th>Category</th><th>Size</th><th>Uploaded</th><th class="text-end">Actions</th></tr></thead>
+  <tbody>
+  @foreach (var d in Model)
+  {
+    var canPreview = d.ContentType == "application/pdf" || d.ContentType.StartsWith("image/");
+    <tr>
+      <td>
+        @if (!bin) { <form asp-action="ToggleFavorite" asp-route-id="@d.DocumentId" method="post"><button class="btn btn-link p-0 text-warning">@(d.IsFavorite ? "★" : "☆")</button></form> }
+      </td>
+      <td>@d.FileName
+        @if (d.Status == DocumentStatus.Processing) { <span class="badge bg-warning text-dark ms-1">Scanning&hellip;</span> }
+        @if (d.IntegrityOk == false) { <a asp-action="Integrity" class="badge bg-danger text-decoration-none ms-1" title="The stored file no longer matches its fingerprint">Integrity failed</a> }
+        @if (d.Status == DocumentStatus.Failed) { <span class="badge bg-danger ms-1" title="@d.FailureReason">Failed</span><div class="small text-danger">@d.FailureReason</div> }
+        <div>
+          @foreach (var t in TagRules.Split(d.Tags)) { <a class="badge rounded-pill text-bg-light border text-decoration-none" asp-action="Index" asp-route-tag="@t" asp-route-bin="@bin">#@t</a> }
+          @if (!bin && d.Status == DocumentStatus.Ready)
+          {
+            <form asp-action="SetTags" asp-route-id="@d.DocumentId" method="post" class="d-inline js-tags" data-current="@string.Join(", ", TagRules.Split(d.Tags))">
+              <input type="hidden" name="tags" /><button class="btn btn-link btn-sm p-0 text-muted" title="Edit tags">&#127991; tags</button></form>
+          }
+        </div>
+      </td><td><span class="badge bg-secondary">@d.Category</span></td>
+      <td>@Fmt.Size(d.SizeBytes)</td><td>@d.UploadDate.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+      <td class="text-end">
+        @if (!bin && d.Status != DocumentStatus.Ready)
+        {
+          <form asp-action="Delete" asp-route-id="@d.DocumentId" method="post" class="d-inline"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+        }
+        else if (!bin)
+        {
+          @if (canPreview) { <button type="button" class="btn btn-sm btn-outline-secondary" data-preview="@Url.Action("Preview", new { id = d.DocumentId })" data-title="@d.FileName" data-image="@(d.ContentType.StartsWith("image/").ToString().ToLower())">Preview</button> }
+          <a class="btn btn-sm btn-outline-primary" asp-action="Download" asp-route-id="@d.DocumentId">Download</a>
+          <a class="btn btn-sm btn-outline-success" asp-action="Share" asp-route-id="@d.DocumentId">Share</a>
+          <a class="btn btn-sm btn-outline-secondary" asp-action="History" asp-route-id="@d.DocumentId">History</a>
+          <a class="btn btn-sm btn-outline-dark" asp-action="Versions" asp-route-id="@d.DocumentId">Versions</a>
+          <a class="btn btn-sm btn-outline-info" asp-action="Submit" asp-route-id="@d.DocumentId">Submit</a>
+          <form asp-action="Rename" asp-route-id="@d.DocumentId" method="post" class="d-inline js-rename" data-current="@d.FileName">
+            <input type="hidden" name="newName" /><button class="btn btn-sm btn-outline-warning">Rename</button></form>
+          <form asp-action="Delete" asp-route-id="@d.DocumentId" method="post" class="d-inline"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+        }
+        else
+        {
+          <form asp-action="Restore" asp-route-id="@d.DocumentId" method="post" class="d-inline"><button class="btn btn-sm btn-success">Restore</button></form>
+          <form asp-action="DeleteForever" asp-route-id="@d.DocumentId" method="post" class="d-inline" onsubmit="return confirm('Delete permanently?')"><button class="btn btn-sm btn-danger">Delete forever</button></form>
+        }
+      </td>
+    </tr>
+  }
+  @if (!Model.Any()) { <tr><td colspan="6" class="text-muted text-center py-4">@(filtered ? "No documents match these filters." : "Nothing here.")</td></tr> }
+  </tbody></table></div>
+<partial name="_PreviewModal" />
+@section Scripts {
+<script>
+  // Rename / tag editing with a simple prompt; the server validates again.
+  document.querySelectorAll('.js-rename').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var n = prompt('New file name (keep the extension):', f.dataset.current);
+      if (n === null || !n.trim() || n === f.dataset.current) { e.preventDefault(); return; }
+      f.querySelector('[name=newName]').value = n;
+    });
+  });
+  document.querySelectorAll('.js-tags').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var t = prompt('Tags, separated by commas (max 8):', f.dataset.current);
+      if (t === null) { e.preventDefault(); return; }
+      f.querySelector('[name=tags]').value = t;
+    });
+  });
+  @if (anyProcessing) { <text>setTimeout(function () { location.reload(); }, 4000);</text> }
+</script>
+}

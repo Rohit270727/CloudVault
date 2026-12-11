@@ -1,0 +1,32 @@
+@model List<DocumentAccessLog>
+@{
+  ViewData["Title"] = "History";
+  var d = (Document)ViewBag.Doc; string kind = ViewBag.Kind;
+}
+<h3>History of "@d.FileName"</h3>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card p-3"><div class="text-muted">Downloads</div><div class="fs-3">@ViewBag.Downloads</div></div></div>
+  <div class="col-md-4"><div class="card p-3"><div class="text-muted">People who opened it</div><div class="fs-3">@ViewBag.Viewers</div></div></div>
+  <div class="col-md-4"><div class="card p-3"><div class="text-muted">Sharing changes</div><div class="fs-3">@ViewBag.ShareEvents</div></div></div>
+</div>
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link @(kind == "all" ? "active" : "")" asp-action="History" asp-route-id="@d.DocumentId" asp-route-kind="all">Everything</a></li>
+  <li class="nav-item"><a class="nav-link @(kind == "downloads" ? "active" : "")" asp-action="History" asp-route-id="@d.DocumentId" asp-route-kind="downloads">Download history</a></li>
+  <li class="nav-item"><a class="nav-link @(kind == "shares" ? "active" : "")" asp-action="History" asp-route-id="@d.DocumentId" asp-route-kind="shares">Share audit log</a></li>
+</ul>
+<div class="card"><table class="table align-middle mb-0">
+  <thead><tr><th>When</th><th>Who</th><th>What</th><th>With</th><th>Details</th></tr></thead><tbody>
+  @foreach (var l in Model)
+  {
+    <tr>
+      <td class="text-nowrap">@l.At.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+      <td>@l.ActorEmail</td>
+      <td><span class="badge @(ShareRules.IsShareEvent(l.Type) ? (l.Type == AccessType.ShareRevoked ? "bg-danger" : "bg-success") : "bg-primary")">@ShareRules.Label(l.Type)</span></td>
+      <td>@l.TargetEmail</td><td class="text-muted small">@l.Detail</td>
+    </tr>
+  }
+  @if (!Model.Any()) { <tr><td colspan="5" class="text-muted text-center py-4">No activity recorded yet.</td></tr> }
+  </tbody></table></div>
+<p class="small text-muted mt-2">Showing the latest 200 events.</p>
+<a class="btn btn-link" asp-action="Share" asp-route-id="@d.DocumentId">Sharing</a>
+<a class="btn btn-link" asp-action="Index">&larr; Back</a>

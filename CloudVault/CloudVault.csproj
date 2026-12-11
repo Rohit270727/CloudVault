@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>cloudvault-dev-7f3a2c</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the test project lives in a sub-folder; keep them out of the web project's build -->
+    <Compile Remove="CloudVault.Tests/**" />
+    <Compile Remove="CloudVault.Worker/**" />
+    <Compile Remove="CloudVault.LoadTest/**" />
+    <Content Remove="CloudVault.Tests/**" />
+    <Content Remove="CloudVault.Worker/**" />
+    <Content Remove="CloudVault.LoadTest/**" />
+    <EmbeddedResource Remove="CloudVault.Tests/**" />
+    <EmbeddedResource Remove="CloudVault.Worker/**" />
+    <EmbeddedResource Remove="CloudVault.LoadTest/**" />
+    <None Remove="CloudVault.Tests/**" />
+    <None Remove="CloudVault.Worker/**" />
+    <None Remove="CloudVault.LoadTest/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="2.22.0" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.19.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.*" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.*" />
+  </ItemGroup>
+</Project>

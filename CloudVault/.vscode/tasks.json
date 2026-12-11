@@ -1,0 +1,10 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "build", "type": "process", "command": "dotnet", "args": ["build", "CloudVault.csproj"], "problemMatcher": "$msCompile", "group": { "kind": "build", "isDefault": true } },
+    { "label": "test", "type": "process", "command": "dotnet", "args": ["test", "CloudVault.Tests"], "problemMatcher": "$msCompile", "group": "test" },
+    { "label": "run", "type": "process", "command": "dotnet", "args": ["run", "--project", "CloudVault.csproj"], "problemMatcher": "$msCompile", "isBackground": false },
+    { "label": "create-migration", "type": "process", "command": "dotnet", "args": ["ef", "migrations", "add", "InitialCreate"], "problemMatcher": [] },
+    { "label": "run-worker", "type": "process", "command": "dotnet", "args": ["run", "--project", "CloudVault.Worker"], "problemMatcher": "$msCompile" }
+  ]
+}

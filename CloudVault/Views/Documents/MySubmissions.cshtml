@@ -1,0 +1,25 @@
+@model List<Submission>
+@{ ViewData["Title"] = "My submissions"; }
+<h2>My submissions</h2>
+@foreach (var s in Model)
+{
+  <div class="card mb-3"><div class="card-body">
+    <div class="d-flex justify-content-between">
+      <div><h5 class="mb-1">@s.Title</h5><div class="text-muted small">To @s.Faculty?.FullName &middot; @s.Document?.FileName &middot; @s.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy")
+        @if (s.Deadline.HasValue) { <text> &middot; deadline @s.Deadline.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</text> }</div></div>
+      <div class="align-self-start text-end"><span class="badge bg-info">@s.Status</span>
+        @if (s.IsLate) { <span class="badge bg-danger">Late by @AssignmentRules.Span(s.SubmittedAt - s.Deadline!.Value)</span> }
+        else if (s.Deadline.HasValue) { <span class="badge bg-success">On time</span> }</div>
+    </div>
+    @if (!string.IsNullOrEmpty(s.Feedback)) { <div class="alert alert-light mt-2 mb-2"><strong>Feedback:</strong> @s.Feedback</div> }
+    <div class="border-top pt-2">
+      @foreach (var c in s.Comments.OrderBy(c => c.CreatedAt)) { <div class="small"><strong>@c.User?.FullName</strong>: @c.Text <span class="text-muted">@c.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span></div> }
+      <form asp-controller="Comments" asp-action="Add" method="post" class="d-flex gap-2 mt-2">
+        <input type="hidden" name="submissionId" value="@s.SubmissionId" />
+        <input name="text" class="form-control form-control-sm" placeholder="Reply to faculty" maxlength="1000" />
+        <button class="btn btn-sm btn-outline-secondary">Send</button>
+      </form>
+    </div>
+  </div></div>
+}
+@if (!Model.Any()) { <p class="text-muted">Nothing submitted yet.</p> }

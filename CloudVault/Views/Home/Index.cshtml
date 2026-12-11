@@ -1,0 +1,30 @@
+@{ ViewData["Title"] = "Home"; }
+<div class="text-center py-5">
+  <h1 class="display-5 fw-bold">CloudVault</h1>
+  <p class="lead">Student document management in the cloud. Upload, organise and share academic documents, and submit assignments to faculty.</p>
+  <a class="btn btn-primary btn-lg me-2" asp-controller="Account" asp-action="Register">Get started</a>
+  <a class="btn btn-outline-primary btn-lg" asp-controller="Account" asp-action="Login">Login</a>
+</div>
+
+<div class="row g-3 mb-5 text-center">
+  <div class="col-md-4"><div class="card p-3 h-100"><h5>Safe uploads</h5><p class="mb-0 text-muted">Every file is type-checked and malware-scanned before it is stored.</p></div></div>
+  <div class="col-md-4"><div class="card p-3 h-100"><h5>Version history</h5><p class="mb-0 text-muted">Upload a new version any time and restore an earlier one in a click.</p></div></div>
+  <div class="col-md-4"><div class="card p-3 h-100"><h5>Share and submit</h5><p class="mb-0 text-muted">Share with expiry dates, submit to faculty and get feedback in one place.</p></div></div>
+</div>
+
+<h3 class="text-center mb-3" id="pricing">Pricing</h3>
+<div class="row g-3 justify-content-center mb-5">
+  <div class="col-md-4"><div class="card p-4 h-100 text-center">
+    <h5>Student</h5><div class="display-6 my-2">Free</div>
+    <ul class="list-unstyled text-muted"><li>100 MB storage</li><li>Version history and recycle bin</li><li>Share and submit assignments</li></ul>
+    <a class="btn btn-primary mt-auto" asp-controller="Account" asp-action="Register">Sign up</a></div></div>
+  <div class="col-md-4"><div class="card p-4 h-100 text-center border-primary">
+    <h5>Plus</h5><div class="display-6 my-2">&#8377;99<small class="fs-6 text-muted"> / month</small></div>
+    <ul class="list-unstyled text-muted"><li>5 GB storage</li><li>Email notifications</li><li>Priority support</li></ul>
+    <a class="btn btn-outline-primary mt-auto" href="mailto:support@cloudvault.local?subject=CloudVault%20Plus">Contact us</a></div></div>
+  <div class="col-md-4"><div class="card p-4 h-100 text-center">
+    <h5>Institution</h5><div class="display-6 my-2">Custom</div>
+    <ul class="list-unstyled text-muted"><li>Per-department storage</li><li>Faculty and admin tools</li><li>Custom domain</li></ul>
+    <a class="btn btn-outline-primary mt-auto" href="mailto:support@cloudvault.local?subject=CloudVault%20for%20institutions">Talk to us</a></div></div>
+</div>
+<p class="text-center text-muted small">Paid plans are shown for illustration; an admin can raise any user's storage quota today.</p>

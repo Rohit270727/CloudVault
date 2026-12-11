@@ -1,0 +1,42 @@
+@{ ViewData["Title"] = "Upload"; int maxFiles = ViewBag.MaxFiles ?? 10; }
+<div class="row justify-content-center"><div class="col-md-6"><div class="card p-4">
+<h3>Upload documents</h3>
+<div class="text-danger">@Html.ValidationSummary()</div>
+<form method="post" enctype="multipart/form-data" id="uploadForm">
+  <div class="mb-3"><label class="form-label">Files (PDF, DOCX, PNG, JPG; max 10 MB each, up to @maxFiles at once)</label>
+    <input type="file" name="files" id="files" class="form-control" accept=".pdf,.docx,.png,.jpg,.jpeg" multiple required />
+    <ul class="small text-muted mt-2 mb-0" id="fileList"></ul></div>
+  <div class="mb-3"><label class="form-label">Category (applies to all selected files)</label>
+    <select name="category" class="form-select">@foreach (var c in FileRules.Categories) { <option>@c</option> }</select></div>
+  <div class="mb-3"><label class="form-label">Tags <span class="text-muted">(optional, comma separated)</span></label>
+    <input name="tags" class="form-control" maxlength="150" placeholder="e.g. semester-1, lab" /></div>
+  <div class="form-check mb-3"><input type="checkbox" class="form-check-input" name="keepDuplicates" value="true" id="keepDup" />
+    <label class="form-check-label" for="keepDup">Upload even if an identical file already exists</label>
+    <div class="form-text">By default, files with the same content as one you already have are skipped.</div></div>
+  <div class="progress mb-3 d-none" id="bar"><div class="progress-bar" id="barFill" style="width:0%"></div></div>
+  <button class="btn btn-primary w-100">Upload</button>
+  @Html.AntiForgeryToken()
+</form></div></div></div>
+@section Scripts {
+<script>
+var maxFiles = @maxFiles;
+document.getElementById('files').addEventListener('change', function (e) {
+  var list = document.getElementById('fileList'); list.innerHTML = '';
+  Array.from(e.target.files).forEach(function (f) {
+    var li = document.createElement('li'); li.textContent = f.name + ' (' + Math.round(f.size / 1024) + ' KB)'; list.appendChild(li);
+  });
+  if (e.target.files.length > maxFiles) { var w = document.createElement('li'); w.className = 'text-danger'; w.textContent = 'Too many files: the limit is ' + maxFiles + '.'; list.appendChild(w); }
+});
+// Upload progress indicator (XMLHttpRequest reports bytes sent)
+document.getElementById('uploadForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var xhr = new XMLHttpRequest();
+  var bar = document.getElementById('bar'), fill = document.getElementById('barFill');
+  bar.classList.remove('d-none');
+  xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) fill.style.width = Math.round(ev.loaded * 100 / ev.total) + '%'; };
+  xhr.onload = function () { document.open(); document.write(xhr.responseText); document.close(); history.replaceState(null, '', xhr.responseURL); };
+  xhr.open('POST', window.location.href);
+  xhr.send(new FormData(e.target));
+});
+</script>
+}

@@ -1,0 +1,39 @@
+@model Document
+@{
+  ViewData["Title"] = "Share";
+  var usage = (Dictionary<string, (int Count, DateTime Last)>)ViewBag.Usage;
+  var now = DateTime.UtcNow;
+}
+<h3>Share "@Model.FileName"</h3>
+<div class="card p-3 mb-4">
+<form method="post" class="row g-2">
+  <div class="col-md-4"><input name="email" type="email" class="form-control" placeholder="Recipient email" required /></div>
+  <div class="col-md-3"><select name="permission" class="form-select"><option value="0">View only</option><option value="1">View + download</option></select></div>
+  <div class="col-md-3"><input name="expiresInDays" type="number" min="1" class="form-control" placeholder="Expires in days (optional)" /></div>
+  <div class="col-md-2"><button class="btn btn-success w-100">Share</button></div>
+  @Html.AntiForgeryToken()
+</form>
+<div class="form-text">Sharing again with the same person updates their permission and expiry.</div></div>
+<div class="card"><table class="table align-middle mb-0"><thead><tr><th>User</th><th>Permission</th><th>Status</th><th>Expires</th><th>Opened</th><th></th></tr></thead><tbody>
+@foreach (var s in Model.Shares.OrderByDescending(x => x.SharedAt))
+{
+  var active = ShareRules.IsActive(s, now);
+  var hasUsage = usage.TryGetValue(s.SharedWithUserId, out var u);
+  <tr><td>@s.SharedWithUser?.Email</td><td>@s.Permission</td>
+  <td>@if (active) { <span class="badge bg-success">Active</span> } else { <span class="badge bg-secondary">Expired</span> }</td>
+  <td>@(s.ExpiresAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "Never")</td>
+  <td class="small">@(hasUsage ? u.Count + " time(s), last " + u.Last.ToLocalTime().ToString("dd MMM HH:mm") : "Not yet")</td>
+  <td class="text-end"><form asp-action="Revoke" asp-route-shareId="@s.ShareId" method="post" onsubmit="return confirm('Remove this access?')"><button class="btn btn-sm btn-outline-danger">Revoke</button></form></td></tr>
+}
+@if (!Model.Shares.Any()) { <tr><td colspan="6" class="text-muted">Not shared with anyone.</td></tr> }
+</tbody></table></div>
+<div class="d-flex justify-content-between mt-2">
+  <div>
+    <a class="btn btn-link" asp-action="Index">&larr; Back</a>
+    <a class="btn btn-link" asp-action="History" asp-route-id="@Model.DocumentId" asp-route-kind="shares">Share audit log</a>
+  </div>
+  @if (Model.Shares.Any())
+  {
+    <form asp-action="RevokeAll" asp-route-id="@Model.DocumentId" method="post" onsubmit="return confirm('Revoke access for everyone?')"><button class="btn btn-sm btn-danger">Revoke all</button></form>
+  }
+</div>

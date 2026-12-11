@@ -1,0 +1,52 @@
+@model List<StudentAssignmentRow>
+@{
+  ViewData["Title"] = "Assignments";
+  var docs = (List<Document>)ViewBag.Docs; var now = DateTime.UtcNow;
+  int open = Model.Count(r => r.Latest is null && r.A.Deadline >= now), overdue = Model.Count(r => r.Latest is null && r.A.Deadline < now),
+      waiting = Model.Count(r => r.Latest is { Status: SubmissionStatus.Pending }), done = Model.Count(r => r.Latest is { Status: SubmissionStatus.Approved or SubmissionStatus.Reviewed }),
+      changes = Model.Count(r => r.Latest is { Status: SubmissionStatus.NeedsChanges });
+}
+@functions {
+  static string Badge(string status) => status switch
+  {
+    "Overdue" => "bg-danger", "Due soon" => "bg-warning text-dark", "Not submitted" => "bg-secondary",
+    "Pending" => "bg-info", "Reviewed" => "bg-primary", "Approved" => "bg-success", "NeedsChanges" => "bg-warning text-dark", _ => "bg-secondary"
+  };
+}
+<h2 class="mb-3">Assignments</h2>
+<div class="row g-3 mb-4">
+  <div class="col"><div class="card p-3"><div class="text-muted">To do</div><div class="fs-3">@open</div></div></div>
+  <div class="col"><div class="card p-3"><div class="text-muted">Overdue</div><div class="fs-3 @(overdue > 0 ? "text-danger" : "")">@overdue</div></div></div>
+  <div class="col"><div class="card p-3"><div class="text-muted">Awaiting review</div><div class="fs-3">@waiting</div></div></div>
+  <div class="col"><div class="card p-3"><div class="text-muted">Needs changes</div><div class="fs-3 @(changes > 0 ? "text-warning" : "")">@changes</div></div></div>
+  <div class="col"><div class="card p-3"><div class="text-muted">Reviewed / approved</div><div class="fs-3 text-success">@done</div></div></div>
+</div>
+@if (!docs.Any()) { <div class="alert alert-light">Upload a document first, then you can submit it to an assignment here.</div> }
+<div class="card"><table class="table align-middle mb-0">
+  <thead><tr><th>Assignment</th><th>Faculty</th><th>Deadline</th><th>Status</th><th style="min-width:290px">Submit a document</th></tr></thead><tbody>
+  @foreach (var r in Model)
+  {
+    var past = r.A.Deadline < now;
+    <tr class="@(past && r.Latest is null ? "table-danger" : "")">
+      <td><strong>@r.A.Title</strong>@if (!string.IsNullOrWhiteSpace(r.A.Description)) { <div class="small text-muted">@r.A.Description</div> }</td>
+      <td>@r.A.Faculty?.FullName</td>
+      <td class="text-nowrap">@r.A.Deadline.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+        <div class="small text-muted">@(past ? "passed " + AssignmentRules.Span(now - r.A.Deadline) + " ago" : "in " + AssignmentRules.Span(r.A.Deadline - now))</div></td>
+      <td><span class="badge @Badge(r.Status)">@r.Status</span>
+        @if (r.Latest?.IsLate == true) { <span class="badge bg-danger">Late by @AssignmentRules.Span(r.Latest.SubmittedAt - r.A.Deadline)</span> }
+        @if (r.Latest is not null && !string.IsNullOrEmpty(r.Latest.Feedback)) { <div class="small text-muted">@r.Latest.Feedback</div> }</td>
+      <td>
+        @if (docs.Any() && (r.Latest is null || r.Latest.Status == SubmissionStatus.NeedsChanges))
+        {
+          <form asp-controller="Documents" asp-action="Submit" method="post" class="d-flex gap-1">
+            <input type="hidden" name="assignmentId" value="@r.A.AssignmentId" />
+            <select name="id" class="form-select form-select-sm">@foreach (var d in docs) { <option value="@d.DocumentId">@d.FileName</option> }</select>
+            <button class="btn btn-sm btn-info text-nowrap">@(r.Latest is null ? "Submit" : "Resubmit")</button>
+          </form>
+        }
+        else if (r.Latest is not null) { <a class="small" asp-controller="Documents" asp-action="MySubmissions">View submission</a> }
+      </td>
+    </tr>
+  }
+  @if (!Model.Any()) { <tr><td colspan="5" class="text-muted text-center py-4">No assignments have been posted yet.</td></tr> }
+</tbody></table></div>

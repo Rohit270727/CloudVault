@@ -1,0 +1,28 @@
+@model AssignmentDetailsVm
+@{ ViewData["Title"] = Model.A.Title; var now = DateTime.UtcNow; }
+@functions {
+  static string Badge(string status) => status switch
+  {
+    "Overdue" => "bg-danger", "Due soon" => "bg-warning text-dark", "Not submitted" => "bg-secondary",
+    "Pending" => "bg-info", "Reviewed" => "bg-primary", "Approved" => "bg-success", "NeedsChanges" => "bg-warning text-dark", _ => "bg-secondary"
+  };
+}
+<h3>@Model.A.Title</h3>
+<p class="text-muted">Deadline @Model.A.Deadline.ToLocalTime().ToString("dd MMM yyyy HH:mm") (@(Model.A.Deadline < now ? "closed" : "in " + AssignmentRules.Span(Model.A.Deadline - now)))
+  @if (!string.IsNullOrWhiteSpace(Model.A.Description)) { <br /><span>@Model.A.Description</span> }</p>
+<div class="card mb-4"><div class="card-header">Submitted (@Model.Latest.Count) &middot; latest submission per student</div>
+<table class="table align-middle mb-0"><thead><tr><th>Student</th><th>Document</th><th>Submitted</th><th>Timing</th><th>Status</th></tr></thead><tbody>
+@foreach (var s in Model.Latest)
+{
+  <tr><td>@s.Student?.FullName</td><td>@s.Document?.FileName</td><td>@s.SubmittedAt.ToLocalTime().ToString("dd MMM HH:mm")</td>
+    <td>@if (s.IsLate) { <span class="badge bg-danger">Late by @AssignmentRules.Span(s.SubmittedAt - Model.A.Deadline)</span> } else { <span class="badge bg-success">On time</span> }</td>
+    <td><span class="badge @Badge(s.Status.ToString())">@s.Status</span></td></tr>
+}
+@if (!Model.Latest.Any()) { <tr><td colspan="5" class="text-muted text-center py-3">No submissions yet.</td></tr> }
+</tbody></table></div>
+<div class="card"><div class="card-header">Not submitted yet (@Model.NotSubmitted.Count)</div>
+<ul class="list-group list-group-flush">
+@foreach (var u in Model.NotSubmitted) { <li class="list-group-item d-flex justify-content-between"><span>@u.FullName</span><small class="text-muted">@u.Email</small></li> }
+@if (!Model.NotSubmitted.Any()) { <li class="list-group-item text-muted">Everyone has submitted.</li> }
+</ul></div>
+<a class="btn btn-link mt-2" asp-action="Index">&larr; Back</a>

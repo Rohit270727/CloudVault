@@ -1,0 +1,23 @@
+<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title text-truncate" id="previewTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body p-0 text-center bg-body-secondary" id="previewBody" style="min-height:70vh"></div>
+  </div></div>
+</div>
+<script>
+  // Inline preview for PDFs and images; the server still checks access on every request.
+  (function () {
+    var modalEl = document.getElementById('previewModal'), body = document.getElementById('previewBody');
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-preview]'); if (!b) return;
+      document.getElementById('previewTitle').textContent = b.dataset.title || '';
+      body.innerHTML = '';
+      var el;
+      if (b.dataset.image === 'true') { el = document.createElement('img'); el.className = 'img-fluid'; el.alt = b.dataset.title || ''; }
+      else { el = document.createElement('iframe'); el.style.cssText = 'width:100%;height:75vh;border:0'; }
+      el.src = b.dataset.preview; body.appendChild(el);
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    });
+    modalEl.addEventListener('hidden.bs.modal', function () { body.innerHTML = ''; });
+  })();
+</script>

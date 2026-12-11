@@ -1,0 +1,32 @@
+@model Document
+@{ ViewData["Title"] = "Versions"; }
+<h2>Versions of @Model.FileName</h2>
+<div class="card mb-3"><div class="card-body">
+  <div class="mb-2"><strong>Current</strong>: @Fmt.Size(Model.SizeBytes), updated @Model.UploadDate.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+    <a class="btn btn-sm btn-outline-primary ms-2" asp-action="Download" asp-route-id="@Model.DocumentId">Download</a></div>
+  <div class="mb-3 small">Fingerprint <code>@FileHash.Short(Model.ContentHash)</code>
+    @if (Model.IntegrityOk == true) { <span class="badge bg-success">Intact</span> }
+    else if (Model.IntegrityOk == false) { <span class="badge bg-danger">Failed</span> }
+    else { <span class="badge bg-secondary">Not checked</span> }
+    <span class="text-muted">@(Model.IntegrityCheckedAt is null ? "" : "last checked " + Model.IntegrityCheckedAt.Value.ToLocalTime().ToString("dd MMM HH:mm"))</span>
+    <form asp-action="Verify" asp-route-id="@Model.DocumentId" asp-route-returnTo="versions" method="post" class="d-inline"><button class="btn btn-sm btn-outline-primary ms-2">Verify now</button></form></div>
+  <form asp-action="UploadVersion" asp-route-id="@Model.DocumentId" method="post" enctype="multipart/form-data" class="d-flex gap-2">
+    <input type="file" name="file" class="form-control" required />
+    <button class="btn btn-primary text-nowrap">Upload new version</button>
+  </form>
+  <div class="form-text">Must be the same file type. The current file is kept as an earlier version.</div>
+</div></div>
+<div class="card"><table class="table align-middle mb-0">
+  <thead><tr><th>#</th><th>Fingerprint</th><th>Size</th><th>Replaced on</th><th class="text-end">Actions</th></tr></thead><tbody>
+  @foreach (var v in Model.Versions.OrderByDescending(v => v.CreatedAt))
+  {
+    <tr><td>@v.VersionNo</td><td><code>@FileHash.Short(v.ContentHash)</code></td><td>@Fmt.Size(v.SizeBytes)</td><td>@v.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-outline-primary" asp-action="DownloadVersion" asp-route-versionId="@v.VersionId">Download</a>
+        <form asp-action="VerifyVersion" asp-route-versionId="@v.VersionId" method="post" class="d-inline"><button class="btn btn-sm btn-outline-secondary">Verify</button></form>
+        <form asp-action="RestoreVersion" asp-route-versionId="@v.VersionId" method="post" class="d-inline"><button class="btn btn-sm btn-success">Restore</button></form>
+      </td></tr>
+  }
+  @if (!Model.Versions.Any()) { <tr><td colspan="5" class="text-muted text-center py-3">No earlier versions.</td></tr> }
+</tbody></table></div>
+<a class="btn btn-link mt-2" asp-action="Index">&larr; Back</a>

@@ -1,0 +1,96 @@
+@using CloudVault.Services
+@{
+  ViewData["Title"] = "Backup and restore";
+  var backups = (List<BackupInfo>)ViewBag.Backups;
+  double auto = ViewBag.AutoHours;
+  bool azureSql = ViewBag.AzureSql, busy = ViewBag.Busy;
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Backup and restore</h2>
+  <a class="btn btn-sm btn-outline-secondary" asp-controller="Admin" asp-action="Index">Back to dashboard</a>
+</div>
+@if (TempData["Err"] is string err) { <div class="alert alert-danger">@err</div> }
+
+@if (azureSql)
+{
+  <div class="alert alert-warning">This app is connected to <strong>Azure SQL</strong>, which cannot back up to a file with <code>BACKUP DATABASE</code>. Use Azure's automated backups and point-in-time restore (see DEPLOY.md, section 4). This page works with SQL Server, SQL Server Express and LocalDB.</div>
+}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h5>What a backup contains</h5>
+    <ul class="mb-3">
+      <li>A <strong>native SQL Server backup</strong> of the whole database (users, documents, shares, submissions, jobs, logs).</li>
+      <li><strong>Every stored document file</strong>, including older versions (read through the storage layer, so local disk and Azure Blob both work).</li>
+      <li>A <code>manifest.json</code> with the SHA-256 checksum of every part, so damage is found before a restore.</li>
+    </ul>
+    <form asp-action="Create" method="post" class="d-inline" onsubmit="var b = this.querySelector('button'); setTimeout(function () { b.disabled = true; b.textContent = 'Backing up, please wait...'; }, 0);"><button class="btn btn-primary" disabled="@(azureSql || busy)">Create backup now</button></form>
+    @if (busy) { <span class="text-warning ms-2">A backup or restore is running.</span> }
+    <div class="form-text mt-2">Saved in <code>@ViewBag.Dir</code>. @(auto > 0 ? $"Automatic backups: every {auto} hour(s), newest {ViewBag.Keep} kept." : "Automatic backups are off (set Backup:AutoIntervalHours to turn them on).")</div>
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <h5>Add a backup from another computer</h5>
+    <form asp-action="Upload" method="post" enctype="multipart/form-data">
+      <input type="file" name="file" accept=".zip" class="form-control mb-2" required />
+      <button class="btn btn-outline-primary">Upload backup</button>
+    </form>
+    <div class="form-text mt-2">The file is checked, then listed below. Restore verifies every checksum again before anything is changed.</div>
+  </div></div>
+</div>
+
+<div class="card mb-4"><div class="card-header">Backups</div><div class="table-responsive"><table class="table align-middle mb-0">
+<thead><tr><th>File</th><th>Created (UTC)</th><th>Type</th><th class="text-end">Size</th><th class="text-end">Documents</th><th class="text-end">Actions</th></tr></thead><tbody>
+@foreach (var b in backups)
+{
+  <tr>
+    <td><code>@b.Name</code>@if (b.Problem != null) { <div class="small text-danger">@b.Problem</div> }
+      @if (b.Manifest?.Warnings.Count > 0) { <div class="small text-warning">@b.Manifest.Warnings.Count warning(s): @b.Manifest.Warnings[0]</div> }</td>
+    <td>@b.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")<div class="small text-muted">@(b.Manifest?.CreatedBy)</div></td>
+    <td>@(b.Manifest?.Kind ?? "?")</td>
+    <td class="text-end">@Fmt.Size(b.SizeBytes)</td>
+    <td class="text-end">@(b.Manifest?.FileCount ?? 0)<div class="small text-muted">@Fmt.Size(b.Manifest?.FileBytes ?? 0)</div></td>
+    <td class="text-end text-nowrap">
+      <a class="btn btn-sm btn-outline-secondary" asp-action="Download" asp-route-name="@b.Name">Download</a>
+      <form asp-action="Verify" method="post" class="d-inline"><input type="hidden" name="name" value="@b.Name" /><button class="btn btn-sm btn-outline-primary">Verify</button></form>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#restoreModal" data-name="@b.Name" disabled="@(b.Problem != null || azureSql || busy)">Restore</button>
+      <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Delete this backup file?')"><input type="hidden" name="name" value="@b.Name" /><button class="btn btn-sm btn-outline-secondary">Delete</button></form>
+    </td>
+  </tr>
+}
+@if (backups.Count == 0) { <tr><td colspan="6" class="text-muted">No backups yet.</td></tr> }
+</tbody></table></div></div>
+
+<div class="card p-3">
+  <h5>Before you restore</h5>
+  <ul class="mb-0 small">
+    <li>Restore <strong>replaces the whole database</strong> with the backup's data. Anything created after the backup is lost, except in the automatic <code>prerestore</code> backup made first.</li>
+    <li>While it runs (usually under a minute) the site answers "503 restoring" and the job workers in this app pause. <strong>Stop separate worker processes</strong> (<code>CloudVault.Worker</code>) before restoring.</li>
+    <li>Files are put back first, then the database. A backup from an older version of the app is upgraded by the migrations afterwards; a backup from a newer schema is refused.</li>
+    <li>If the database has no admin account like yours, you will be signed out afterwards: sign in with an account from the backup.</li>
+    <li>Backups contain password hashes and all documents and are <strong>not encrypted</strong>: keep the folder private.</li>
+  </ul>
+</div>
+
+<div class="modal fade" id="restoreModal" tabindex="-1"><div class="modal-dialog"><form asp-action="Restore" method="post" class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Restore from backup</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <p>Restore <code id="restoreName"></code>? The current database will be replaced. An automatic safety backup is made first.</p>
+    <input type="hidden" name="name" id="restoreInput" />
+    <label class="form-label" for="confirm">Type <strong>RESTORE</strong> to confirm</label>
+    <input name="confirm" id="confirm" class="form-control" autocomplete="off" />
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-danger" id="restoreGo" disabled>Restore</button></div>
+</form></div></div>
+
+@section Scripts {
+<script>
+  var modal = document.getElementById('restoreModal');
+  modal.addEventListener('show.bs.modal', function (e) {
+    var name = e.relatedTarget.getAttribute('data-name');
+    document.getElementById('restoreName').textContent = name;
+    document.getElementById('restoreInput').value = name;
+    document.getElementById('confirm').value = ''; document.getElementById('restoreGo').disabled = true;
+  });
+  document.getElementById('confirm').addEventListener('input', function (e) { document.getElementById('restoreGo').disabled = e.target.value.trim() !== 'RESTORE'; });
+</script>
+}

@@ -1,0 +1,54 @@
+@model List<Document>
+@{
+  ViewData["Title"] = "Integrity and duplicates";
+  var groups = (List<List<Document>>)ViewBag.Groups;
+  int failed = Model.Count(d => d.IntegrityOk == false), verified = Model.Count(d => d.IntegrityOk == true), neverChecked = Model.Count(d => d.IntegrityOk == null);
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>Integrity and duplicates</h2>
+  <form asp-action="VerifyAll" method="post"><button class="btn btn-primary" @(Model.Any() ? "" : "disabled")>Verify all (up to 50)</button></form>
+</div>
+<p class="text-muted">A SHA-256 fingerprint is taken when a file is uploaded. Verifying re-reads the stored file and compares it with that fingerprint, so corruption or tampering shows up.</p>
+<div class="row g-3 mb-4">
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Documents</div><div class="fs-3">@Model.Count</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Verified intact</div><div class="fs-3 text-success">@verified</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Failed</div><div class="fs-3 @(failed > 0 ? "text-danger" : "")">@failed</div></div></div>
+  <div class="col-md-3"><div class="card p-3"><div class="text-muted">Never checked</div><div class="fs-3">@neverChecked</div></div></div>
+</div>
+
+<div class="card mb-4"><div class="card-header">Duplicate documents <span class="badge bg-secondary">@groups.Count group(s)</span></div>
+@if (!groups.Any()) { <div class="card-body text-muted">No duplicates found. Files with identical content are grouped here.</div> }
+else
+{
+  <div class="card-body">
+  @foreach (var g in groups)
+  {
+    <div class="mb-3"><div class="small text-muted mb-1">@g.Count identical copies (@Fmt.Size(g[0].SizeBytes) each, fingerprint @FileHash.Short(g[0].ContentHash))</div>
+    <ul class="list-group">
+      @for (var i = 0; i < g.Count; i++)
+      {
+        var d = g[i];
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span>@d.FileName <span class="badge bg-secondary">@d.Category</span> <small class="text-muted">@d.UploadDate.ToLocalTime().ToString("dd MMM yyyy HH:mm")</small>
+            @if (i == 0) { <span class="badge bg-success">oldest</span> }</span>
+          <form asp-action="Delete" asp-route-id="@d.DocumentId" method="post" onsubmit="return confirm('Move this copy to the recycle bin?')"><button class="btn btn-sm btn-outline-danger">Move to bin</button></form>
+        </li>
+      }
+    </ul></div>
+  }
+  </div>
+}
+</div>
+
+<div class="card"><table class="table align-middle mb-0">
+  <thead><tr><th>Name</th><th>Fingerprint</th><th>Last checked</th><th>Status</th><th></th></tr></thead><tbody>
+  @foreach (var d in Model)
+  {
+    <tr><td>@d.FileName</td><td><code>@FileHash.Short(d.ContentHash)</code></td>
+      <td class="small">@(d.IntegrityCheckedAt?.ToLocalTime().ToString("dd MMM yyyy HH:mm") ?? "Never")</td>
+      <td>@if (d.IntegrityOk == true) { <span class="badge bg-success">Intact</span> } else if (d.IntegrityOk == false) { <span class="badge bg-danger">Failed</span> } else { <span class="badge bg-secondary">Not checked</span> }</td>
+      <td class="text-end"><form asp-action="Verify" asp-route-id="@d.DocumentId" method="post"><button class="btn btn-sm btn-outline-primary">Verify</button></form></td></tr>
+  }
+  @if (!Model.Any()) { <tr><td colspan="5" class="text-muted text-center py-4">No documents yet.</td></tr> }
+</tbody></table></div>
+<a class="btn btn-link mt-2" asp-action="Index">&larr; Back</a>

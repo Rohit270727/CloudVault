@@ -1,0 +1,36 @@
+@model List<Submission>
+@{ ViewData["Title"] = "Faculty dashboard"; }
+<div class="d-flex justify-content-between align-items-center"><h2>Student submissions</h2>
+  <a class="btn btn-outline-primary" asp-controller="Assignments" asp-action="Index">My assignments</a></div>
+<div class="mb-3">
+  <a class="btn btn-sm btn-outline-secondary" asp-action="Index">All</a>
+  @foreach (var st in Enum.GetValues<SubmissionStatus>()) { <a class="btn btn-sm btn-outline-primary" asp-action="Index" asp-route-status="@st">@st</a> }
+</div>
+@foreach (var s in Model)
+{
+  <div class="card mb-3"><div class="card-body">
+    <div class="d-flex justify-content-between">
+      <div><h5 class="mb-1">@s.Title</h5><div class="text-muted small">@s.Student?.FullName &middot; @s.Document!.FileName &middot; submitted @s.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy")
+        @if (s.Deadline.HasValue) { <text> &middot; deadline @s.Deadline.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</text> }</div></div>
+      <div><span class="badge bg-info">@s.Status</span>
+        @if (s.IsLate) { <span class="badge bg-danger">Late by @AssignmentRules.Span(s.SubmittedAt - s.Deadline!.Value)</span> }
+        <a class="btn btn-sm btn-outline-primary ms-2" asp-controller="Documents" asp-action="Download" asp-route-id="@s.DocumentId">Download</a></div>
+    </div>
+    <form asp-action="Review" asp-route-id="@s.SubmissionId" method="post" class="row g-2 mt-2">
+      <div class="col-md-3"><select name="status" class="form-select">
+        @foreach (var st in Enum.GetValues<SubmissionStatus>()) { <option value="@((int)st)" selected="@(st == s.Status)">@st</option> }
+      </select></div>
+      <div class="col-md-7"><input name="feedback" value="@s.Feedback" class="form-control" placeholder="Feedback for the student" maxlength="1000" /></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100">Save</button></div>
+    </form>
+    <div class="mt-3 border-top pt-2">
+      @foreach (var c in s.Comments.OrderBy(c => c.CreatedAt)) { <div class="small"><strong>@c.User?.FullName</strong>: @c.Text <span class="text-muted">@c.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span></div> }
+      <form asp-controller="Comments" asp-action="Add" method="post" class="d-flex gap-2 mt-2">
+        <input type="hidden" name="submissionId" value="@s.SubmissionId" />
+        <input name="text" class="form-control form-control-sm" placeholder="Add a comment" maxlength="1000" />
+        <button class="btn btn-sm btn-outline-secondary">Comment</button>
+      </form>
+    </div>
+  </div></div>
+}
+@if (!Model.Any()) { <p class="text-muted">No submissions.</p> }

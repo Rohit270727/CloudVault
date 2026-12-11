@@ -1,0 +1,41 @@
+@{
+  ViewData["Title"] = "Load test";
+  bool enabled = ViewBag.Enabled;
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Load test</h2>
+  <a class="btn btn-sm btn-outline-secondary" asp-controller="Admin" asp-action="Index">Back to dashboard</a>
+</div>
+
+@if (!enabled)
+{
+  <div class="alert alert-warning">Load-test accounts are <strong>switched off</strong>, so this site cannot create bulk accounts by accident. To use them, start the app with
+    <code>dotnet run --LoadTest:Enabled=true</code> (only on your own machine or a test server).</div>
+}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6"><div class="card p-3 h-100">
+    <h5>1. Create test students</h5>
+    <p class="small text-muted">Creates confirmed student accounts <code>loadtest001@loadtest.local</code>, <code>loadtest002@loadtest.local</code>, ... The load-test tool signs in as these.</p>
+    <form asp-action="Seed" method="post" class="row g-2">
+      <div class="col-4"><label class="form-label small mb-1">How many</label><input type="number" name="count" value="20" min="1" max="500" class="form-control" /></div>
+      <div class="col-8"><label class="form-label small mb-1">Password (default LoadTest@123)</label><input name="password" class="form-control" placeholder="LoadTest@123" /></div>
+      <div class="col-12"><button class="btn btn-primary" disabled="@(!enabled)">Create accounts</button></div>
+    </form>
+  </div></div>
+  <div class="col-lg-6"><div class="card p-3 h-100">
+    <h5>3. Clean up afterwards</h5>
+    <p class="small text-muted">Currently <strong>@ViewBag.TestUsers</strong> test account(s) with <strong>@ViewBag.TestDocs</strong> document(s) (@Fmt.Size((long)ViewBag.TestBytes)).
+      Cleanup removes only accounts named <code>loadtestNNN@loadtest.local</code>, plus their documents, stored files and jobs.</p>
+    <form asp-action="Cleanup" method="post" onsubmit="return confirm('Remove all load-test accounts and their documents?')"><button class="btn btn-outline-danger" disabled="@(!enabled)">Remove test accounts and data</button></form>
+  </div></div>
+</div>
+
+<div class="card p-3 mb-4">
+  <h5>2. Run the tool</h5>
+  <p class="mb-2">In a second terminal, in the project folder (the app must be running):</p>
+  <pre class="bg-body-secondary p-3 rounded mb-2"><code>dotnet run --project CloudVault.LoadTest -- --base-url https://localhost:5001 --users 20 --uploads 5 --file-kb 200 \
+    --admin-email admin@cloudvault.local --admin-password "&lt;your admin password&gt;"</code></pre>
+  <p class="small text-muted mb-0">The admin login lets the tool read <a asp-controller="Jobs" asp-action="Stats">/Jobs/Stats</a> before and after, so the report includes how long the background jobs took.
+    Every option and how to read the result is in <code>LOAD_TEST.md</code>. Watch the <a asp-controller="Jobs" asp-action="Index">job monitor</a> while it runs.</p>
+</div>

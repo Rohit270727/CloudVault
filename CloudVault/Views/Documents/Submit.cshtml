@@ -1,0 +1,30 @@
+@model Document
+@{ ViewData["Title"] = "Submit"; int? chosen = ViewBag.AssignmentId; var assignments = (List<Assignment>)ViewBag.Assignments; }
+<div class="row justify-content-center"><div class="col-md-6"><div class="card p-4">
+<h3>Submit "@Model.FileName"</h3>
+<form method="post">
+  <div class="mb-3"><label class="form-label">Assignment</label>
+    <select name="assignmentId" id="assignmentId" class="form-select">
+      <option value="">No assignment: send directly to a faculty member</option>
+      @foreach (var a in assignments)
+      { <option value="@a.AssignmentId" selected="@(a.AssignmentId == chosen)">@a.Title (@a.Faculty?.FullName, due @a.Deadline.ToLocalTime().ToString("dd MMM HH:mm"))</option> }
+    </select>
+    <div class="form-text">Submitting after the deadline is allowed but is marked as late.</div></div>
+  <div id="direct">
+    <div class="mb-3"><label class="form-label">Faculty member</label>
+      <select name="facultyId" id="facultyId" class="form-select">
+        @foreach (ApplicationUser f in ViewBag.Faculty) { <option value="@f.Id">@f.FullName (@f.Email)</option> }
+      </select></div>
+    <div class="mb-3"><label class="form-label">Title</label><input name="title" class="form-control" maxlength="150" placeholder="Defaults to the assignment title or file name" /></div>
+  </div>
+  <button class="btn btn-info w-100">Submit for review</button>
+  @Html.AntiForgeryToken()
+</form></div></div></div>
+@section Scripts {
+<script>
+  // With an assignment chosen the faculty member comes from the assignment, so hide the manual fields.
+  var sel = document.getElementById('assignmentId'), direct = document.getElementById('direct');
+  function sync() { direct.style.display = sel.value ? 'none' : ''; }
+  sel.addEventListener('change', sync); sync();
+</script>
+}

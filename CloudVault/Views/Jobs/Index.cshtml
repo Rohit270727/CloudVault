@@ -1,0 +1,84 @@
+@using CloudVault.Services
+@model List<ProcessingJob>
+@{
+  ViewData["Title"] = "Job monitor";
+  var counts = (Dictionary<JobStatus, int>)ViewBag.Counts;
+  var workers = (List<WorkerNode>)ViewBag.Workers;
+  var stale = TimeSpan.FromSeconds((int)ViewBag.StaleSeconds);
+  var now = DateTime.UtcNow;
+  JobStatus? filter = ViewBag.Status;
+  int C(JobStatus s) => counts.TryGetValue(s, out var n) ? n : 0;
+  string Badge(JobStatus s) => s switch { JobStatus.Queued => "bg-secondary", JobStatus.Running => "bg-primary", JobStatus.Succeeded => "bg-success", JobStatus.Failed => "bg-danger", _ => "bg-dark" };
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2 class="mb-0">Job monitor</h2>
+  <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="auto" checked /><label class="form-check-label" for="auto">Refresh every 5 s</label></div>
+</div>
+@if (TempData["Msg"] is string m) { <div class="alert alert-info">@m</div> }
+
+<div class="row g-3 mb-4">
+  @foreach (var s in new[] { JobStatus.Queued, JobStatus.Running, JobStatus.Succeeded, JobStatus.Failed, JobStatus.Cancelled })
+  {
+    <div class="col"><a class="text-decoration-none" asp-action="Index" asp-route-status="@s"><div class="card p-3 @(filter == s ? "border-primary" : "")"><div class="text-muted">@s</div><div class="fs-3">@C(s)</div></div></a></div>
+  }
+</div>
+
+@{
+  var snap = (JobSnapshot)ViewBag.Snapshot; var sm = snap.Summary;
+  string Sec(double? s) => s is null ? "-" : s < 10 ? $"{s:0.0} s" : s < 120 ? $"{s:0} s" : $"{s / 60:0.0} min";
+}
+<div class="card mb-4"><div class="card-header">Health <small class="text-muted">(finished jobs of the last 24 hours)</small></div>
+<div class="card-body"><div class="row g-3 text-center">
+  <div class="col-6 col-md-3"><div class="text-muted small">Workers alive</div><div class="fs-4 @(snap.AliveWorkers == 0 ? "text-danger" : "")">@snap.AliveWorkers / @snap.TotalWorkers</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Oldest waiting job</div><div class="fs-4">@Sec(snap.OldestQueuedSeconds)</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Throughput, last 5 min</div><div class="fs-4">@snap.RecentPerMinute / min</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Failure rate</div><div class="fs-4 @(sm.FailureRatePercent >= 10 ? "text-danger" : "")">@sm.FailureRatePercent %</div><div class="small text-muted">@sm.Succeeded ok, @sm.Failed failed</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Waiting time (median / 95th)</div><div class="fs-5">@Sec(sm.MedianWaitSeconds) / @Sec(sm.P95WaitSeconds)</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Run time (median / 95th)</div><div class="fs-5">@Sec(sm.MedianRunSeconds) / @Sec(sm.P95RunSeconds)</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">Needed a retry</div><div class="fs-5">@sm.Retried</div></div>
+  <div class="col-6 col-md-3"><div class="text-muted small">JSON for scripts</div><div class="fs-6"><a asp-action="Stats">/Jobs/Stats</a></div></div>
+</div></div></div>
+
+<div class="card mb-4"><div class="card-header">Workers <small class="text-muted">(a worker with no heartbeat for @((int)stale.TotalSeconds) s is treated as dead and its job goes back to the queue)</small></div>
+<table class="table align-middle mb-0">
+  <thead><tr><th>Worker</th><th>Status</th><th>Last heartbeat</th><th>Current job</th><th>Done</th><th>Failed</th><th>Started</th></tr></thead>
+  <tbody>
+  @foreach (var w in workers)
+  {
+    var silent = w.Status == WorkerStatus.Active && JobRules.IsStale(w.LastHeartbeat, now, stale);
+    <tr>
+      <td><code>@w.Id</code></td>
+      <td>@if (w.Status == WorkerStatus.Dead || silent) { <span class="badge bg-danger">Dead</span> } else if (w.Status == WorkerStatus.Stopped) { <span class="badge bg-secondary">Stopped</span> } else if (w.CurrentJobId != null) { <span class="badge bg-primary">Busy</span> } else { <span class="badge bg-success">Idle</span> }</td>
+      <td>@((int)(now - w.LastHeartbeat).TotalSeconds) s ago</td>
+      <td>@if (w.CurrentJobId != null) { <a asp-action="Details" asp-route-id="@w.CurrentJobId">#@w.CurrentJobId</a> } else { <span class="text-muted">-</span> }</td>
+      <td>@w.JobsSucceeded</td><td>@w.JobsFailed</td>
+      <td><small class="text-muted">@w.StartedAt.ToLocalTime().ToString("dd MMM HH:mm:ss")</small></td>
+    </tr>
+  }
+  @if (workers.Count == 0) { <tr><td colspan="7" class="text-muted">No workers have registered yet.</td></tr> }
+  </tbody></table></div>
+
+<div class="card"><div class="card-header d-flex justify-content-between"><span>Jobs @(filter.HasValue ? "(" + filter + ")" : "(latest 100)")</span>@if (filter.HasValue) { <a asp-action="Index">Show all</a> }</div>
+<table class="table align-middle mb-0">
+  <thead><tr><th>#</th><th>File</th><th>Status</th><th>Priority</th><th>Attempts</th><th>Worker</th><th>Created</th><th>Last error</th></tr></thead>
+  <tbody>
+  @foreach (var j in Model)
+  {
+    <tr>
+      <td><a asp-action="Details" asp-route-id="@j.Id">@j.Id</a></td>
+      <td>@(j.Label ?? "(removed)")</td>
+      <td><span class="badge @Badge(j.Status)">@j.Status</span>@if (j.Status == JobStatus.Queued && j.RunAfter > now) { <small class="text-muted ms-1">retry in @((int)(j.RunAfter - now).TotalSeconds) s</small> }</td>
+      <td>@JobRules.PriorityLabel(j.Priority)</td>
+      <td>@j.Attempts / @j.MaxAttempts</td>
+      <td><small>@(j.LockedBy ?? "-")</small></td>
+      <td><small class="text-muted">@j.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm:ss")</small></td>
+      <td><small class="text-danger">@j.LastError</small></td>
+    </tr>
+  }
+  @if (Model.Count == 0) { <tr><td colspan="8" class="text-muted">No jobs.</td></tr> }
+  </tbody></table></div>
+
+<script>
+  const auto = document.getElementById("auto");
+  setInterval(() => { if (auto.checked) location.reload(); }, 5000);
+</script>
